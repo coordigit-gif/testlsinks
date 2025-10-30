@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Main Portal - Evaluation System</title>
+  <link rel="stylesheet" href="css/main.css">
+  
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script> 
+</head>
+<body>
+  <header class="header">
+    <h1>Tests Links</h1>
+    <img src="assets/flag.png" alt="School Flag" class="flag"> 
+  </header>
+
+  <div class="container">
+    <aside class="sidebar">
+      <button class="menu-btn" id="adultsBtn">Adults Program</button>
+      <button class="menu-btn" id="intensiveBtn">Intensive Program</button>
+    </aside>
+
+    <main class="main-content" id="contentArea">
+      <div class="welcome-card" id="welcomeCard">
+        <span class="welcome-card-icon">🔗</span>
+        <h2>Welcome to the Evaluation Portal</h2>
+        <p>Please select a program from the left sidebar to view the available testing links.</p>
+        <p style="margin-top: 20px; font-size: 0.9rem; color: #6c757d;">(Adults Program or Intensive Program)</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // 2. Configuración e Inicialización de Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyC9oAPVLNngUyiifwOxwpUF-hgypNB10Ao",
+      authDomain: "esl-portal-3d18c.firebaseapp.com",
+      projectId: "esl-portal-3d18c",
+      // 🚨 ¡IMPORTANTE! Reemplaza esto con la URL REAL de tu Base de Datos.
+      // Puedes encontrarla en la pestaña "Realtime Database" de tu consola de Firebase.
+      databaseURL: "https://esl-portal-3d18c-default-rtdb.firebaseio.com", 
+      storageBucket: "esl-portal-3d18c.firebasestorage.app",
+      messagingSenderId: "573736771639",
+      appId: "1:573736771639:web:285a99f3632950e1555fb2"
+    };
+
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    
+    // === CONFIGURACIÓN DE ADMINISTRACIÓN ===
+    const CHAR_FIND_KEY = 'link_char_to_find'; // Todavía usa localStorage - Ver nota ⚠️
+    const CHAR_REPLACE_KEY = 'link_char_to_replace'; // Todavía usa localStorage - Ver nota ⚠️
+
+
+    // === 3. CONTROL DE ACCESO (Bloqueo de Página - GLOBAL CON FIREBASE) ===
+    document.addEventListener('DOMContentLoaded', () => {
+        // Leemos el estado de acceso y el carácter de reemplazo globalmente
+        const portalStatusRef = firebase.database().ref('portal_status');
+
+        portalStatusRef.on('value', (snapshot) => {
+            const status = snapshot.val();
+            // isEnabled debe ser true para acceder; por defecto (null) se deniega.
+            const isEnabled = status && status.access_enabled === true; 
+            
+            // Si el acceso está deshabilitado
+            if (!isEnabled) {
+                document.body.innerHTML = `
+                    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; background-color: #001F3F; color: white; text-align: center;">
+                        <h1>ACCESS DENIED</h1>
+                        <p style="font-size: 1.2rem; margin-top: 15px;">The portal is currently disabled by the administrator.</p>
+                    </div>
+                `;
+                document.body.style.overflow = 'hidden'; 
+            } else {
+                // Si el acceso está habilitado, aseguramos que la página se vea.
+                // Si la página estaba bloqueada, forzamos una recarga para mostrar el contenido completo.
+                const lockedContent = document.querySelector('div[style*="ACCESS DENIED"]');
+                if (lockedContent) {
+                    window.location.reload(); 
+                }
+                
+                // Guardamos el carácter de reemplazo GLOBAL en localStorage
+                // para que esté disponible para getModifiedLink (Paso 4.A)
+                if (status && status.link_char_to_replace) {
+                    localStorage.setItem(CHAR_REPLACE_KEY, status.link_char_to_replace);
+                }
+            }
+        });
+    });
+
+    // =========================================================================
+    // === 4. ENLACES FINALES Y LÓGICA DE REEMPLAZO ===
+    // =========================================================================
+    
+    // 4.1. Enlaces (SIN CAMBIOS)
+    const adultsLinksFirst = [
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LI/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LIII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LIV/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LV/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LVI/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LVII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LVIII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LIX/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LX/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LXI/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LXII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LXIII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/M%20T/LXIV/"
+    ]; 
+    const adultsLinksFinal = [
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/IL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/IIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/IIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/IVL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/VL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/VIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/VIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/VIIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/IXL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/XL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/XIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/XIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/XIIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/C%20E%20P/F%20T/XIVL/"
+    ]; 
+    const intensiveLinksFirst = [
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LI/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LIII/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LIV/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LV/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LVI/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/M%20T%20A/LVII/"
+    ]; 
+    const intensiveLinksFinal = [
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/IL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/IIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/IIIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/IVL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/VL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/VIL/",
+        "https://evaluaciones.ccnn.org.ni/Test/Adults%20S003%20G2025/I%20E%20P/F%20T%20A/VIIL/"
+    ]; 
+
+    // 4.2. LÓGICA DE REEMPLAZO (Usa el valor guardado de Firebase en localStorage)
+    function getModifiedLink(originalLink) {
+        // ⚠️ Nota: Estamos leyendo el valor de localStorage, 
+        // pero este valor fue guardado GLOBALMENTE por el listener de Firebase (Paso 3)
+        const charToReplace = localStorage.getItem(CHAR_REPLACE_KEY) || 'G'; // 'G' es el valor por defecto
+
+        // Obtener el carácter original del enlace (ej: 'G' de 'G2025')
+        const originalCharMatch = originalLink.match(/([A-Z])2025/); 
+        const originalChar = originalCharMatch ? originalCharMatch[1] : 'G';
+        
+        // Crear RegExp para buscar el patrón original (ej: G2025)
+        const regex = new RegExp(originalChar + '2025', 'g');
+        
+        // Aplicar el reemplazo (ej: G2025 -> H2025)
+        return originalLink.replace(regex, charToReplace + '2025');
+    }
+
+    // 4.3. Renderizado y Copia (SIN CAMBIOS)
+    document.getElementById('adultsBtn').addEventListener('click', () =>
+      renderContent('Adults Program', adultsLinksFirst, adultsLinksFinal)
+    );
+    document.getElementById('intensiveBtn').addEventListener('click', () =>
+      renderContent('Intensive Program', intensiveLinksFirst, intensiveLinksFinal)
+    );
+
+    function renderContent(title, firstLinks, finalLinks) {
+      const content = document.getElementById('contentArea');
+      
+      const gridClass = firstLinks.length === 14 ? 'grid-7-cols' : 'grid-4-cols';
+
+      content.innerHTML = `
+        <h2>${title}</h2>
+
+        <section>
+          <h3>First Term</h3>
+          <div class="${gridClass}">
+            ${firstLinks.map((link, i) => `
+              <div class="card">
+                <p>Level ${i + 1}</p>
+                <button onclick="copyLink('${getModifiedLink(link)}')">Copy link</button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section>
+          <h3>Final Test</h3>
+          <div class="${gridClass}">
+            ${finalLinks.map((link, i) => `
+              <div class="card">
+                <p>Level ${i + 1}</p>
+                <button onclick="copyLink('${getModifiedLink(link)}')">Copy link</button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function copyLink(link) {
+      navigator.clipboard.writeText(link)
+        .then(() => {
+            const tempAlert = document.createElement('div');
+            tempAlert.style.cssText = 'position: fixed; bottom: 20px; right: 20px; background-color: #0056b3; color: white; padding: 10px 15px; border-radius: 8px; z-index: 1000; font-family: Poppins; box-shadow: 0 4px 8px rgba(0,0,0,0.2);';
+            tempAlert.textContent = '✅ Link copied!';
+            document.body.appendChild(tempAlert);
+            setTimeout(() => tempAlert.remove(), 1500);
+        })
+        .catch(() => alert('Error copying link. (Please ensure your browser supports clipboard API or check permissions)'));
+    }
+  </script>
+</body>
+</html>
